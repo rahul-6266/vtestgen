@@ -40,6 +40,32 @@ class TestVTestGen(unittest.TestCase):
         self.assertEqual([p.name for p in mod.ports], ["clk", "rst_n", "en", "count"])
         self.assertEqual(mod.ports[3].width, "[WIDTH-1:0]")
 
+    def test_parses_systemverilog_bit_and_int_ports(self) -> None:
+        mod = parse_verilog_module(
+            """
+            module example(
+                input bit ready,
+                input bit [3:0] mode, fallback_mode,
+                input int unsigned count,
+                output int total, previous_total,
+                output logic signed [7:0] delta
+            );
+            endmodule
+            """
+        )
+        self.assertEqual(
+            [(p.name, p.direction, p.width) for p in mod.ports],
+            [
+                ("ready", "input", ""),
+                ("mode", "input", "[3:0]"),
+                ("fallback_mode", "input", "[3:0]"),
+                ("count", "input", "[31:0]"),
+                ("total", "output", "[31:0]"),
+                ("previous_total", "output", "[31:0]"),
+                ("delta", "output", "[7:0]"),
+            ],
+        )
+
     def test_generates_clock_reset_and_vcd(self) -> None:
         mod = parse_verilog_module(SAMPLE_ALU)
         tb = generate_testbench(mod)

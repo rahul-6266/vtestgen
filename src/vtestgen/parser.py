@@ -18,7 +18,7 @@ PARAM_RE = re.compile(
 )
 PORT_RE = re.compile(
     r"^\s*(input|output|inout)\s+"
-    r"(?:(?:wire|reg|logic|signed)\s+)*"
+    r"((?:(?:wire|reg|logic|bit|int|signed|unsigned)\s+)*)"
     r"(\[[^\]]+\])?\s*"
     r"(.+?)\s*$"
 )
@@ -79,8 +79,11 @@ def _parse_ports(port_block: str) -> tuple[VerilogPort, ...]:
         match = PORT_RE.match(item)
         if match:
             last_direction = match.group(1)
-            last_width = (match.group(2) or "").strip()
-            names_part = match.group(3)
+            qualifiers = match.group(2).split()
+            last_width = (match.group(3) or "").strip()
+            if not last_width and "int" in qualifiers:
+                last_width = "[31:0]"
+            names_part = match.group(4)
         else:
             names_part = item
 
