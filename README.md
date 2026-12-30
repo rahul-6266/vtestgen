@@ -23,7 +23,16 @@ vtestgen rtl/counter.v
 
 # Write testbench to a file
 vtestgen rtl/counter.v -o tb/tb_counter.v
+
+# Generate a Python test instead of Verilog
+vtestgen rtl/counter.v --cocotb -o tests/test_counter.py
 ```
+
+The `--cocotb` skeleton initializes inputs and uses the same clock and reset
+detection as the Verilog generator. Add your stimulus and assertions in
+`test_dut`. Generation needs only Python; running the test requires cocotb
+2.x and a simulator. The Python skeleton uses nanosecond delays; `--timescale`
+only affects Verilog output.
 
 ## Running Tests
 

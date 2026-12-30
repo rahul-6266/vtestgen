@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from vtestgen import __version__
-from vtestgen.generator import generate_testbench
+from vtestgen.generator import generate_cocotb, generate_testbench
 from vtestgen.parser import parse_verilog_module
 
 
@@ -15,7 +15,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Build the CLI argument parser for vtestgen."""
     parser = argparse.ArgumentParser(
         prog="vtestgen",
-        description="Generate a Verilog testbench skeleton from a Verilog module file.",
+        description="Generate a Verilog or cocotb testbench skeleton from a Verilog module file.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("input_file", help="Path to the Verilog (.v) source file")
@@ -27,7 +27,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--timescale",
         default="1ns/1ps",
-        help="Verilog `timescale directive (default: 1ns/1ps)",
+        help="Verilog-only `timescale directive (default: 1ns/1ps)",
+    )
+    parser.add_argument(
+        "--cocotb",
+        action="store_true",
+        help="Generate a Python test for cocotb 2.x instead of Verilog",
     )
     return parser
 
@@ -49,7 +54,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
-    tb_code = generate_testbench(mod, timescale=args.timescale)
+    if args.cocotb:
+        tb_code = generate_cocotb(mod)
+    else:
+        tb_code = generate_testbench(mod, timescale=args.timescale)
 
     if args.output:
         out_path = Path(args.output)

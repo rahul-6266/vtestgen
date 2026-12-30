@@ -103,3 +103,41 @@ def generate_testbench(mod: VerilogModule, timescale: str = "1ns/1ps") -> str:
     ])
 
     return "\n".join(lines)
+
+
+def generate_cocotb(mod: VerilogModule) -> str:
+    """Generate a cocotb 2.x test without requiring cocotb at generation time."""
+    clk_port = _find_clock_port(mod)
+    rst_port = _find_reset_port(mod)
+    reset_active = 0 if rst_port and rst_port.lower().endswith("_n") else 1
+    lines = ["import cocotb"]
+    if clk_port:
+        lines.append("from cocotb.clock import Clock")
+    lines.extend([
+        "from cocotb.triggers import Timer",
+        "",
+        "",
+        "@cocotb.test()",
+        "async def test_dut(dut):",
+    ])
+
+    # Indexing also handles HDL names that are not valid Python identifiers.
+    for port in mod.ports:
+        if port.direction == "input" and port.name != clk_port:
+            value = reset_active if port.name == rst_port else 0
+            lines.append(f"    dut[{port.name!r}].value = {value}")
+
+    if clk_port:
+        lines.append(f'    Clock(dut[{clk_port!r}], 10, unit="ns").start(start_high=False)')
+    if rst_port:
+        lines.extend([
+            '    await Timer(20, unit="ns")',
+            f"    dut[{rst_port!r}].value = {1 - reset_active}",
+        ])
+
+    lines.extend([
+        "    # TODO: Drive test vectors and check the outputs here.",
+        '    await Timer(100, unit="ns")',
+        "",
+    ])
+    return "\n".join(lines)

@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from vtestgen.cli import main
-from vtestgen.generator import generate_testbench
+from vtestgen.generator import generate_cocotb, generate_testbench
 from vtestgen.parser import parse_verilog_module
 
 
@@ -64,6 +64,41 @@ class TestVTestGen(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertTrue(out.is_file())
             self.assertIn("module tb_adder;", out.read_text(encoding="utf-8"))
+
+    def test_cocotb_clock_and_active_low_reset(self) -> None:
+        tb = generate_cocotb(parse_verilog_module(SAMPLE_ALU))
+        compile(tb, "test_counter.py", "exec")
+        self.assertIn("@cocotb.test()", tb)
+        self.assertIn("Clock(dut['clk'], 10", tb)
+        self.assertIn("dut['en'].value = 0", tb)
+        self.assertNotIn("dut['count'].value", tb)
+        self.assertLess(tb.index("dut['rst_n'].value = 0"), tb.index("await Timer"))
+        self.assertLess(tb.index("await Timer"), tb.index("dut['rst_n'].value = 1"))
+
+    def test_cocotb_without_clock(self) -> None:
+        mod = parse_verilog_module(
+            "module block$1(input reset, input def, inout bus, output result); endmodule"
+        )
+        tb = generate_cocotb(mod)
+        compile(tb, "test_block.py", "exec")
+        self.assertNotIn("Clock", tb)
+        self.assertIn("dut['def'].value = 0", tb)
+        self.assertNotIn("dut['bus'].value", tb)
+        self.assertLess(tb.index("dut['reset'].value = 1"), tb.index("dut['reset'].value = 0"))
+
+    def test_cli_cocotb_stdout_and_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "adder.v"
+            out = Path(tmp) / "tests" / "test_adder.py"
+            src.write_text("module adder(input a, input b, output sum); endmodule", encoding="utf-8")
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                self.assertEqual(main(["--cocotb", str(src)]), 0)
+                stdout = buf.getvalue()
+                self.assertEqual(main([str(src), "--cocotb", "-o", str(out)]), 0)
+            self.assertIn("async def test_", stdout)
+            self.assertEqual(buf.getvalue(), stdout)
+            self.assertEqual(out.read_text(encoding="utf-8"), stdout)
 
     def test_missing_module_returns_error(self) -> None:
         with self.assertRaises(ValueError):
